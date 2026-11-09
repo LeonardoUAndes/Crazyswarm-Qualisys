@@ -1,8 +1,8 @@
 # named list of all robots
-fileversion: 1  
+fileversion: 1
 
 robots:
-  cf231:
+  cf_1: #BLUE
     enabled: true
     uri: radio://0/80/2M/E7E7E7E7E7
     initial_position: [0.0, 0.0, 0.0]
@@ -18,27 +18,24 @@ robots:
     #       vars: ["acc.x", "acc.y"]
     # reference_frame: "odom_cf231" # use a custom reference frame if no global coordinate system is available
 
-  cf5:
-    enabled: false
-    uri: radio://0/80/2M/E7E7E7E705
+  cf_2: #YELLOW
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E7E8
     initial_position: [0.0, -0.5, 0.0]
-    type: cf21  # see robot_types
-    # firmware_params:
-    #   kalman:
-    #     pNAcc_xy: 1.0 # default 0.5
-    #firmware_logging:
-    #  custom_topics:
-    #    topic_name3: 
-    #      frequency: 1
-    #      vars: ["acc.x", "acc.y", "acc.z"]
-    # reference_frame: "odom_cf5" 
+    type: cf21  
+
+  cf_3: #GREEN
+    enabled: true
+    uri: radio://0/80/2M/E7E7E7E7E9
+    initial_position: [0.0, 0.5, 0.0]
+    type: cf21 
 
 # Definition of the various robot types
 robot_types:
   cf21:
     motion_capture:
-      enabled: false                  # Change when Motion Capture is connected
-      tracking: "librigidbodytracker" # one of "vendor", "librigidbodytracker"
+      enabled: true                  # Change when Motion Capture is connected
+      tracking: "vendor"              # one of "vendor", "librigidbodytracker"
       # only if enabled; see motion_capture.yaml
       marker: default_single_marker
       dynamics: default
@@ -59,30 +56,6 @@ robot_types:
     #      frequency: 1
     #      vars: ["acc.x", "acc.y", "acc.z"]
     # reference_frame: "odom" 
-
-  cf21_mocap_deck:
-    motion_capture:
-      tracking: "librigidbodytracker" # one of "vendor", "librigidbodytracker"
-      # only if enabled; see motion_capture.yaml
-      marker: mocap_deck
-      dynamics: default
-    big_quad: false
-    battery:
-      voltage_warning: 3.8  # V
-      voltage_critical: 3.7 # V
-    # firmware_params:
-    #   kalman:
-    #     pNAcc_xy: 1.0 # default 0.5
-    #firmware_logging:
-    #   enabled: true
-    #   default_topics:
-    #   pose:
-    #     frequency: 1 # Hz
-    #   custom_topics:
-    #    topic_name3: 
-    #      frequency: 1
-    #      vars: ["acc.x", "acc.y", "acc.z"]
-    # reference_frame: "mocap" 
 
 # global settings for all robots
 all:

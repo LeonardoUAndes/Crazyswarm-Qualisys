@@ -9,32 +9,28 @@ from launch.launch_description_sources import (
 )
 from launch_ros.actions import Node
 
+package_name = 'crazyflie_test'
 
 def generate_launch_description():
 
-    # Our package configuration
-    package_dir = get_package_share_directory(
-        'crazyflie_test'
-    )
+    # Workspace Package configuration
+    package_dir = get_package_share_directory(package_name)
 
+    # Yaml Files
     crazyflies_yaml = os.path.join(
         package_dir,
         'config',
-        'crazyflies.yaml'
-    )
-
+        'crazyflies.yaml')
     motion_capture_yaml = os.path.join(
         package_dir,
         'config',
-        'motion_capture.yaml'
-    )
+        'motion_capture.yaml')
 
     # Existing Crazyswarm2 launch file
     crazyflie_launch = os.path.join(
         get_package_share_directory('crazyflie'),
         'launch',
-        'launch.py'
-    )
+        'launch.py')
 
     communication_monitor = Node(
         package='crazyflie_test',
@@ -54,17 +50,18 @@ def generate_launch_description():
         IncludeLaunchDescription(
 
             PythonLaunchDescriptionSource(crazyflie_launch),
+
             launch_arguments={
                 'backend': 'cflib',         # Communication Protocols
                 'crazyflies_yaml_file':
                     crazyflies_yaml,
                 'motion_capture_yaml_file':
                     motion_capture_yaml,
-                'mocap': 'False',
+                'mocap': 'True',            # False for checking connection only
                 'teleop': 'False',
                 'gui': 'False',
             }.items()
         ),
-        communication_monitor,
+        # communication_monitor,
     ])
 
