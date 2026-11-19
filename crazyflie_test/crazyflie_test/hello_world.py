@@ -10,9 +10,10 @@ def main(arg=None):
     swarm = Crazyswarm()
     timeHelper = swarm.timeHelper
 
+    #timeHelper.sleep(22.0)
     # Select multiple (High level Control):
     swarm.allcfs.takeoff(
-        targetHeight=1.0,
+        targetHeight=1.1,
         duration=TAKEOFF_DURATION
     )
     timeHelper.sleep(TAKEOFF_DURATION + HOVER_DURATION)

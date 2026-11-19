@@ -40,6 +40,7 @@ setup(
             'imu_monitor = crazyflie_test.monitoring.imu_monitor:main',
             'state_monitor = crazyflie_test.monitoring.state_monitor:main',
             'communication_monitor = crazyflie_test.monitoring.communication_monitor:main',
+            'command_test = crazyflie_test.command_test:main',
         ],
     },
 )
