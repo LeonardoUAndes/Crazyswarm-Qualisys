@@ -14,6 +14,8 @@ setup(
         package_name + '.estimation',
         package_name + '.control',
         package_name + '.utils',
+        package_name + '.simulation',
+        package_name + '.visualizing',
     ],
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -35,12 +37,18 @@ setup(
     },
     entry_points={
         'console_scripts': [
+            # TESTING
             'hello_world = crazyflie_test.hello_world:main',
+            'command_test = crazyflie_test.command_test:main',
+            'path_square = crazyflie_test.control.square:main',
+            # MONITORING
             'battery_monitor = crazyflie_test.monitoring.battery_monitor:main',
             'imu_monitor = crazyflie_test.monitoring.imu_monitor:main',
             'state_monitor = crazyflie_test.monitoring.state_monitor:main',
             'communication_monitor = crazyflie_test.monitoring.communication_monitor:main',
-            'command_test = crazyflie_test.command_test:main',
+            'controller_monitor = crazyflie_test.monitoring.controller_monitor:main',
+            # PLOTTING
+            'plotting_trajectories = crazyflie_test.visualizing.plot_tracking:main'
         ],
     },
 )

@@ -17,29 +17,33 @@ Todos los drones configurados ejecutan las pruebas.
 Ejemplo:
     ros2 run crazyflie_test command_test --test sequence --execute
 """
-
+import time
+import rclpy
 import argparse
 import math
 from itertools import combinations
 
+from geometry_msgs.msg import PoseStamped
+from rclpy.qos import qos_profile_sensor_data
 from crazyflie_py import Crazyswarm
 
 
 # CONFIGURACION
-TAKEOFF_HEIGHT = 0.5
-TAKEOFF_DURATION = 1.0
+TAKEOFF_HEIGHT = 0.4
+TAKEOFF_DURATION = 2.0
 
 LAND_HEIGHT = 0.04
 LAND_DURATION = 2.0
 
 MOVE_DISTANCE = 0.2
-MOVE_DURATION = 1.0
+MOVE_DURATION = 0.5
 
 HOVER_DURATION = 0.5
 
 YAW_ANGLE = math.radians(30)
 
 SETTLE_TIME = 1.0
+POSE_TIMEOUT = 5.0  # Maximum waiting time in seconds
 
 # Separacion horizontal minima entre posiciones iniciales.
 # Es una comprobacion preliminar, no evita colisiones.
@@ -81,33 +85,97 @@ class CommandTester:
 
     def check_initial_separation(self):
         """
-        Comprueba la separacion horizontal entre
-        las posiciones iniciales configuradas.
+        Checks horizontal separation using the first valid
+        pose measurement received from each drone.
         """
-        positions = []
-        # Agregar Pos a lista
-        for cf in self.crazyflies:
-            initial = getattr(cf, "initialPosition", None)
-            if initial is None or len(initial) < 2:
-                raise RuntimeError(
-                    "No se pudo obtener la posicion inicial "
-                    "de todos los drones"
+
+        positions = {}
+        subscriptions = []
+
+        def pose_callback(msg, name):
+
+            # Only store the first valid measurement
+            if name in positions:
+                return
+
+            x = msg.pose.position.x
+            y = msg.pose.position.y
+            z = msg.pose.position.z
+
+            if not all(math.isfinite(v) for v in (x, y, z)):
+                return
+
+            positions[name] = (x, y, z)
+
+            print(
+                f"[POSE] {name}: "
+                f"x={x:.3f}, y={y:.3f}, z={z:.3f}"
+            )
+
+        print("[CHECK] Waiting for initial pose measurements...")
+
+        try:
+            # Create one subscriber per configured drone
+            for cf in self.crazyflies:
+
+                name = cf.prefix
+
+                subscription = self.allcfs.create_subscription(
+                    PoseStamped,
+                    f"{name}/pose",
+                    lambda msg, name=name: pose_callback(msg, name),
+                    qos_profile_sensor_data
                 )
 
-            positions.append((float(initial[0]), float(initial[1])))
-        # Comprobar distancias entre drones
-        for i, j in combinations(range(self.num_drones), 2):
+                subscriptions.append(subscription)
+
+            # Wait until every drone provides a valid pose
+            start_time = time.monotonic()
+
+            while len(positions) < self.num_drones:
+
+                if not rclpy.ok():
+                    raise RuntimeError("ROS 2 shutdown")
+
+                if time.monotonic() - start_time >= POSE_TIMEOUT:
+
+                    missing = [
+                        cf.prefix for cf in self.crazyflies
+                        if cf.prefix not in positions
+                    ]
+
+                    raise RuntimeError(
+                        f"Pose timeout. Missing drones: {missing}"
+                    )
+
+                rclpy.spin_once(
+                    self.allcfs,
+                    timeout_sec=0.1
+                )
+
+        finally:
+            # Remove temporary subscribers after obtaining poses
+            for subscription in subscriptions:
+                self.allcfs.destroy_subscription(subscription)
+
+        # Check horizontal separation between all drone pairs
+        for i, j in combinations(positions.keys(), 2):
+
             dx = positions[i][0] - positions[j][0]
             dy = positions[i][1] - positions[j][1]
+
             distance = math.hypot(dx, dy)
+
+            print(f"[CHECK] {i} - {j}: {distance:.3f} m")
+
             if distance < MIN_INITIAL_SEPARATION:
                 raise RuntimeError(
-                    f"Separacion inicial insuficiente "
-                    f"entre drones {i} y {j}: "
+                    f"Insufficient initial separation "
+                    f"between {i} and {j}: "
                     f"{distance:.3f} m"
                 )
 
-        print("[CHECK] Separacion inicial configurada: OK")
+        print("[CHECK] Measured initial separation: OK")
 
     def takeoff(self):
         """

@@ -10,6 +10,7 @@ from ament_index_python.packages import get_package_share_directory
 
 from crazyflie_test.config_loader import CrazyflieConfig
 
+pkg_name = 'crazyflie_test'
 
 class CommunicationMonitor(Node):
 
@@ -20,12 +21,18 @@ class CommunicationMonitor(Node):
         # Parameters
         self.declare_parameter('timeout', 3.0)
         self.declare_parameter('refresh_rate', 1.0)
-
+    
         self.timeout = self.get_parameter('timeout').value
         self.refresh_rate = self.get_parameter('refresh_rate').value
+        self.min_unicast = 10000.0
+        self.max_unicast = -1.0
+        self.min_latency = 1000.0
+        self.max_latency = -1.0
+        self.mean_unicast = 0
+        self.mean_latency = 0
 
         # Load configuration
-        package_dir = get_package_share_directory('crazyflie_test')
+        package_dir = get_package_share_directory(pkg_name)
         config_path = os.path.join(package_dir,'config','crazyflies.yaml')
         self.config = CrazyflieConfig(config_path)
         self.robots = self.config.get_enabled_robots()
@@ -47,10 +54,10 @@ class CommunicationMonitor(Node):
                 'latency': None,
                 'rx_unicast': None,
                 'tx_unicast': None,
+                'msg_counter': 0.0
             }
 
-            topic = f'/{name}/status'
-
+            topic = f'/{name}/status'       # ej. '/cf_1/status'
             self.create_subscription(
                 Status,topic,lambda msg, drone=name:self.status_callback(msg, drone),10)
 
@@ -65,11 +72,10 @@ class CommunicationMonitor(Node):
         self.get_logger().info(
             'Communication monitor initialized')
 
-    # --------------------------------------------------
-    # STATUS CALLBACK
-    # --------------------------------------------------
     def status_callback(self, msg, drone):
+        """ message callback """
         status = self.drone_status[drone]
+        status['msg_counter'] += 1
         status['last_update'] = time.monotonic()
         status['connected'] = True
         status['battery'] = msg.battery_voltage
@@ -80,9 +86,20 @@ class CommunicationMonitor(Node):
         status['rx_unicast'] = msg.num_rx_unicast
         status['tx_unicast'] = msg.num_tx_unicast
 
-    # --------------------------------------------------
-    # CONNECTION CHECK
-    # --------------------------------------------------
+        # Statistics
+        self.mean_latency = self.mean_latency + (status['latency']- self.mean_latency)/status['msg_counter']
+        self.mean_unicast = self.mean_unicast + (status['rx_unicast']- self.mean_unicast)/status['msg_counter']
+
+        if self.min_unicast > status['rx_unicast']:
+            self.min_unicast = status['rx_unicast']
+        elif self.max_unicast < status['rx_unicast']:
+            self.max_unicast = status['rx_unicast']
+        if self.min_latency > status['latency']:
+            self.min_latency = status['latency']
+        elif self.max_latency < status['latency']:
+            self.max_latency = status['latency']
+        
+        
     def check_connections(self):
         now = time.monotonic()
         for status in self.drone_status.values():
@@ -94,9 +111,6 @@ class CommunicationMonitor(Node):
                 status['connected'] = (
                     elapsed <= self.timeout)
 
-    # --------------------------------------------------
-    # TERMINAL DISPLAY
-    # --------------------------------------------------
     def update_terminal(self):
         self.check_connections()
         connected = sum(
@@ -134,11 +148,9 @@ class CommunicationMonitor(Node):
                     if status['battery'] is not None
                     else "N/A"
                 )
-
                 # RSSI is represented as uint8 in this ROS message.
                 # Convert its two's-complement representation to signed dBm.
                 rssi = status['rssi']
-
                 if rssi is not None and rssi > 127:
                     rssi -= 256
 
@@ -155,13 +167,9 @@ class CommunicationMonitor(Node):
                 )
 
             else:
-
                 connection = "DISCONNECTED"
-
                 battery = "N/A"
-
                 rssi_text = "N/A"
-
                 latency = "N/A"
 
             print(
@@ -173,38 +181,21 @@ class CommunicationMonitor(Node):
             )
 
             print(f"  URI: {status['uri']}")
-
         print("-" * 75)
-
         print("\nTELEMETRY DETAILS")
 
         for name, status in self.drone_status.items():
-
             if not status['connected']:
                 continue
-
             print(f"\nDrone: {name}")
-
-            print(
-                f"  Supervisor: {status['supervisor']}"
-            )
-
-            print(
-                f"  Power state: {status['pm_state']}"
-            )
-
-            print(
-                f"  RX unicast: {status['rx_unicast']}"
-            )
-
-            print(
-                f"  TX unicast: {status['tx_unicast']}"
-            )
-
+            print(f"  Supervisor: {status['supervisor']}")
+            print(f"  Power state: {status['pm_state']}")
+            print(f"  RX unicast: {status['rx_unicast']}")
+            print(f"  TX unicast: {status['tx_unicast']}")
+        print(f"Unicast | min: {self.min_unicast} | max: {self.max_unicast} | mean: {self.mean_unicast}")
+        print(f"Latency | min: {self.min_latency} | max: {self.max_latency} | mean: {self.mean_latency}")
         print("\n" + "=" * 75)
-
         sys.stdout.flush()
-
 
 def main(args=None):
     rclpy.init(args=args)
@@ -217,7 +208,5 @@ def main(args=None):
         monitor.destroy_node()
         rclpy.shutdown()
 
-
 if __name__ == '__main__':
-
     main()

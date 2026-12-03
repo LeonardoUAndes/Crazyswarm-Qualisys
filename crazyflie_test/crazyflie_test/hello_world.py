@@ -18,7 +18,7 @@ def main(arg=None):
     )
     timeHelper.sleep(TAKEOFF_DURATION + HOVER_DURATION)
     swarm.allcfs.land(
-        targetHeight=0.05,
+        targetHeight=0.04,
         duration=LAND_DURATION
     )
     timeHelper.sleep(LAND_DURATION)
